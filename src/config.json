@@ -1,6 +1,6 @@
 {
   "//": "Only export pin area in LEF (without any connected nets)",
-  "PL_TARGET_DENSITY_PCT": 68,
+  "PL_TARGET_DENSITY_PCT": 66,
   "CLOCK_PERIOD": 39.7,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
@@ -32,5 +32,6 @@
   "MAX_TRANSITION_CONSTRAINT": 4,
   "RUN_POST_GRT_DESIGN_REPAIR": true,
   "GPL_CELL_PADDING": 2,
-  "DPL_CELL_PADDING": 1
+  "DPL_CELL_PADDING": 1,
+  "SYNTH_HIERARCHY_MODE": "deferred_flatten"
 }

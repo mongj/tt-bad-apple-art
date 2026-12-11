@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "Bad Apple!! song + video in gates" # Project title
+  title:        "Bad Apple!! clip, song + video in gates" # Project title
   author:       "cider"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Full 219s Bad Apple!! melody and synchronized Scale2x VGA silhouette video stored purely in logic gates" # One line description of what your project does
+  description:  "Ten seconds of Bad Apple!! at 64x48 with variable frame rate and the matching song, looped, stored purely in logic gates" # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     25175000  # Clock frequency in Hz (or 0 if not applicable)
 
@@ -18,10 +18,8 @@ project:
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
-    - "player.v"
+    - "song.v"
     - "song_rom.v"
-    - "vga_sync.v"
-    - "video_core.v"
     - "video_rom.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.

@@ -1,144 +1,66 @@
 #!/usr/bin/env python3
-import argparse
+"""Checks for tools/sim_video/run.sh.
+
+  times                  print dump times (seconds after reset), one per keyframe
+                         with a hold of at least 4 video frames, mid-hold, in
+                         both passes of the clip
+  check T:PATH ...       each dumped frame (raw rgb24 640x480) must be the
+                         keyframe tools/clip.json schedules at time T, drawn
+                         with Scale2x, pixel for pixel
+"""
 import json
 import os
-import subprocess
 import sys
 
+import numpy as np
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import gen_video_rom
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from gen_clip import scale2x  # noqa: E402
 
-WIDTH = 640
-HEIGHT = 480
 F_CLK = 25175000
-SONG_DIV = 2098
+VIDEO_FRAME_S = 2 * 800 * 525 / F_CLK  # one video frame = two VGA frames
+CLIP = json.load(open(os.path.join(ROOT, "tools", "clip.json")))
+W, H, DOT = CLIP["cells_w"], CLIP["cells_h"], CLIP["dot_px"]
+STARTS, END = CLIP["keyframe_frames"], CLIP["end_frame"]
 
 
-def check_frames(frame_specs):
-    params_path = os.path.join(ROOT, 'tools', 'video_params.json')
-    with open(params_path, 'r') as f:
-        params = json.load(f)
-
-    ticks_per_kf = params['ticks_per_kf']
-    n_kf = params['keyframes']
-
-    total_mismatches = 0
-    total_rgb_err = 0
-    total_pixels = 0
-
-    for spec in frame_specs:
-        sec_str, path = spec.split(':', 1)
-        sec = float(sec_str)
-        with open(path, 'rb') as f:
-            raw = f.read()
-        expected_len = WIDTH * HEIGHT * 3
-        if len(raw) != expected_len:
-            raise ValueError('unexpected rgb24 size for %s: %d' % (path, len(raw)))
-
-        song_ticks = int(sec * F_CLK // SONG_DIV)
-        kf_idx = min(n_kf - 1, song_ticks // ticks_per_kf)
-        ref_rows = gen_video_rom.render_vga_frame_from_params(params, kf_idx)
-
-        mismatches = 0
-        rgb_err = 0
-        for y in range(HEIGHT):
-            rr = ref_rows[y]
-            row_off = y * WIDTH * 3
-            for x in range(WIDTH):
-                idx = row_off + x * 3
-                r = raw[idx]
-                g = raw[idx + 1]
-                b = raw[idx + 2]
-                if r != g or g != b:
-                    rgb_err += 1
-                if r != rr[x]:
-                    mismatches += 1
-
-        total_mismatches += mismatches
-        total_rgb_err += rgb_err
-        total_pixels += WIDTH * HEIGHT
-        print('PIXEL_CHECK t=%.1fs kf=%d mismatches=%d rgb_err=%d path=%s' % (
-            sec, kf_idx, mismatches, rgb_err, path
-        ))
-
-    print('PIXEL_CHECK_SUMMARY: frames=%d pixels=%d total_mismatches=%d total_rgb_err=%d' % (
-        len(frame_specs), total_pixels, total_mismatches, total_rgb_err
-    ))
-    ok = (total_mismatches == 0 and total_rgb_err == 0)
-    print('PIXEL_CHECK_RESULT: %s' % ('PASS' if ok else 'FAIL'))
-    return ok
+def keyframe_at(t):
+    m = int(t / VIDEO_FRAME_S) % END
+    return max(k for k, s in enumerate(STARTS) if s <= m)
 
 
-def probe_json(path):
-    ffprobe = '/opt/homebrew/bin/ffprobe'
-    if not os.path.exists(ffprobe):
-        ffprobe = 'ffprobe'
-    cmd = [
-        ffprobe, '-v', 'error', '-show_format', '-show_streams',
-        '-print_format', 'json', path
-    ]
-    out = subprocess.check_output(cmd)
-    return json.loads(out.decode('utf-8'))
+def picture(k):
+    c = np.array([int(v) for v in CLIP["keyframes_cells"][k]], np.uint8).reshape(H, W)
+    return np.kron(scale2x(c), np.ones((DOT, DOT), np.uint8)) * 255
 
 
-def check_media(mp4_path, wav_path, preview_path):
-    ok = True
-    mp4 = probe_json(mp4_path)
-    v_stream = next(s for s in mp4['streams'] if s['codec_type'] == 'video')
-    a_stream = next(s for s in mp4['streams'] if s['codec_type'] == 'audio')
-    v_dur = float(v_stream['duration'])
-    a_dur = float(a_stream['duration'])
-    diff_s = abs(v_dur - a_dur)
-    print('MP4_VIDEO: codec=%s pix_fmt=%s %sx%s fps=%s duration=%.3fs' % (
-        v_stream['codec_name'], v_stream['pix_fmt'],
-        v_stream['width'], v_stream['height'],
-        v_stream['avg_frame_rate'], v_dur
-    ))
-    print('MP4_AUDIO: codec=%s rate=%sHz channels=%s duration=%.3fs' % (
-        a_stream['codec_name'], a_stream['sample_rate'],
-        a_stream['channels'], a_dur
-    ))
-    print('AV_DURATION_DIFF: %.3fs' % diff_s)
-    if v_dur < 219.0 or a_dur < 219.0 or diff_s > 0.25:
-        ok = False
-
-    if wav_path:
-        wav = probe_json(wav_path)
-        w_stream = wav['streams'][0]
-        w_dur = float(w_stream['duration'])
-        print('WAV_AUDIO: codec=%s rate=%sHz duration=%.3fs' % (
-            w_stream['codec_name'], w_stream['sample_rate'], w_dur
-        ))
-        if abs(w_dur - a_dur) > 0.25:
-            ok = False
-
-    if preview_path:
-        prev = probe_json(preview_path)
-        p_dur = float(prev['format']['duration'])
-        print('PREVIEW_MP4: duration=%.3fs' % p_dur)
-        if abs(p_dur - 10.0) > 0.5:
-            ok = False
-
-    print('MEDIA_CHECK_RESULT: %s' % ('PASS' if ok else 'FAIL'))
-    return ok
+def times():
+    out = []
+    for p in range(2):
+        for s, h in zip(STARTS, CLIP["holds"]):
+            if h >= 4:
+                out.append((p * END + s + h / 2) * VIDEO_FRAME_S)
+    return out
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--check-frame', action='append', default=[])
-    parser.add_argument('--media', default='')
-    parser.add_argument('--wav', default='')
-    parser.add_argument('--preview', default='')
-    args = parser.parse_args()
+def check(specs):
+    bad = 0
+    for spec in specs:
+        t, path = spec.split(":", 1)
+        t = float(t)
+        k = keyframe_at(t)
+        rgb = np.fromfile(path, np.uint8).reshape(480, 640, 3)
+        grey = rgb[..., 0]
+        n = int(np.count_nonzero(grey != picture(k))) + int(np.count_nonzero((rgb != grey[..., None]).any(-1)))
+        print(f"t={t:6.3f} s keyframe {k:2d}: {n} pixels differ")
+        bad += n
+    print("PIXEL_CHECK_RESULT:", "PASS" if bad == 0 else "FAIL")
+    return bad == 0
 
-    ok = True
-    if args.check_frame:
-        ok = check_frames(args.check_frame) and ok
-    if args.media:
-        ok = check_media(args.media, args.wav, args.preview) and ok
-    return 0 if ok else 1
 
-
-if __name__ == '__main__':
-    sys.exit(main())
+if __name__ == "__main__":
+    if sys.argv[1] == "times":
+        print(" ".join(f"{t:.4f}" for t in times()))
+    else:
+        sys.exit(0 if check(sys.argv[2:]) else 1)

@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v player.v song_rom.v vga_sync.v video_core.v video_rom.v
+PROJECT_SOURCES = project.v song.v song_rom.v video_rom.v
 
 ifneq ($(GATES),yes)
 
@@ -42,10 +42,4 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # include cocotb's make rules to take care of the simulator setup
-ifneq ($(MAKECMDGOALS),audio)
 include $(shell cocotb-config --makefiles)/Makefile.sim
-endif
-
-.PHONY: audio
-audio:
-	./audio/run.sh

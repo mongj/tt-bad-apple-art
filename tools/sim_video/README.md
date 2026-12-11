@@ -18,16 +18,14 @@ From the repository root:
 bash tools/sim_video/run.sh
 ```
 
-This builds the simulator, plays the full 220 s (219 s of song plus 1 s), and writes to `.scratch/sim/` (git-ignored):
+This builds the simulator, plays two passes of the 10 s clip (20.5 s), and writes to `.scratch/sim/` (git-ignored):
 
 | File | What |
 |---|---|
-| `bad_apple_sim.mp4` | The whole run, 640x480 at 59.94 fps, with sound |
-| `preview_10s.mp4` | 60 s to 70 s |
-| `contact_sheet.png` | 24 evenly spaced frames |
-| `bad_apple_audio.wav` | The audio pin, 48 kHz 16-bit mono |
+| `clip_sim.mp4` | The whole run, 640x480 at 59.94 fps, with sound |
+| `clip_audio.wav` | The audio pin, 48 kHz 16-bit mono |
 
-It then checks four frames pixel for pixel (14, 60, 121 and 218 s; 218 s is the last of the 175 keyframes) against the Python reference (`tools/gen_video_rom.py`), compares audio and video lengths, and runs a pause test. The full run is about 5.5 billion clock cycles and takes around 12 minutes on an Apple Silicon Mac (about 7.8 million cycles per second, a third of real time).
+It then checks every keyframe held for 4 or more video frames, in both passes, pixel for pixel against the Scale2x model of `tools/clip.json` (`tools/sim_video/verify.py`), and runs a pause test. The run takes about 4 minutes on an Apple Silicon Mac.
 
 ## Running the simulator directly
 
@@ -41,7 +39,7 @@ After one `run.sh` (or just its build step), the binary is `.scratch/sim/build/s
 
 | Option | Meaning |
 |---|---|
-| `--seconds S` | Simulated time from reset (default 220.07) |
+| `--seconds S` | Simulated time from reset |
 | `--video-cmd "CMD"` | Shell command that receives raw `rgb24` 640x480 frames on stdin; leave it out for no video |
 | `--frame-stride N` | Keep every Nth frame (2 gives 30 fps) |
 | `--wav PATH` | Write the audio pin as a 48 kHz 16-bit WAV |
