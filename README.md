@@ -2,7 +2,9 @@
 
 # Bad Apple!! clip in gates: 64x48, variable frame rate
 
-A Tiny Tapeout chip (GF180, 1x2 tile) that plays ten seconds of the *Bad Apple!!* shadow-art PV (55 s to 65 s) at 64x48 on a VGA monitor, with the matching stretch of the melody, looped. Pictures and song are stored entirely in standard-cell logic: no flash, no RAM, nothing external but a monitor and a speaker.
+This repo is a modified fork of https://github.com/pcider/tt-bad-apple-art
+
+A Tiny Tapeout chip (GF180, 1x2 tile) that plays ten seconds of the _Bad Apple!!_ shadow-art PV (55 s to 65 s) at 64x48 on a VGA monitor, with the matching stretch of the melody, looped. Pictures and song are stored entirely in standard-cell logic: no flash, no RAM, nothing external but a monitor and a speaker.
 
 This branch trades length for picture: `main` spreads 175 pictures of 32x24 evenly over the whole 219 s song (one every 1.25 s). Here 44 pictures of 64x48, four times the pixels, cover 10 s, and each is shown for as long as the source stays close to it, from 1/30 s to 1 s (4.4 new pictures a second on average).
 
@@ -46,13 +48,13 @@ python3 tools/optimize_rom.py --time 600 --seed 1      # tools/video_rom_table.v
 
 The picture table is the largest block, and Metal3 (the only horizontal routing layer) decides how big it can be. Global-routing Metal3 usage on this tile, with the build recipe in `src/config.json`:
 
-| Clip | Picture table (synthesis) | Metal3 | Result |
-|---|---|---|---|
-| 56 keyframes, `&deepsyn` | 31.8k um2 | 109.8% | Detailed routing stuck at 9,979 violations |
-| 56 keyframes, plain table | 36.4k um2 | 117.0% | Not routed |
-| 48 keyframes, `&deepsyn` | 28.0k um2 | 101.7% | Not routed |
-| 46 keyframes, `&deepsyn` | 26.1k um2 | 99.6% | Not routed |
-| **44 keyframes, `&deepsyn`** | **25.7k um2** | **92.0%** | **Routed at placement density 66: 0 DRC, LVS and antenna errors** |
+| Clip                         | Picture table (synthesis) | Metal3    | Result                                                            |
+| ---------------------------- | ------------------------- | --------- | ----------------------------------------------------------------- |
+| 56 keyframes, `&deepsyn`     | 31.8k um2                 | 109.8%    | Detailed routing stuck at 9,979 violations                        |
+| 56 keyframes, plain table    | 36.4k um2                 | 117.0%    | Not routed                                                        |
+| 48 keyframes, `&deepsyn`     | 28.0k um2                 | 101.7%    | Not routed                                                        |
+| 46 keyframes, `&deepsyn`     | 26.1k um2                 | 99.6%     | Not routed                                                        |
+| **44 keyframes, `&deepsyn`** | **25.7k um2**             | **92.0%** | **Routed at placement density 66: 0 DRC, LVS and antenna errors** |
 
 The 44-keyframe design left 2 shorts at placement density 68 and routed cleanly at 66, which `src/config.json` now uses. Timing: +10.5 ns setup slack at the typical corner; the slow-corner misses are ROM paths that have 100+ clocks by construction (see the datasheet). The Tiny Tapeout precheck has not been run on this layout yet.
 
@@ -66,6 +68,6 @@ How resolution trades against keyframes, for the same picture-table area (plain 
 
 The song player is a port of [shadow1229/tt03-bad-apple](https://github.com/shadow1229/tt03-bad-apple), originally written by **shadow1229** for Tiny Tapeout TT03. The original design and its Verilog sources are licensed under the **Apache License 2.0**; the ported sources in `src/` retain that licence. See the repository's [LICENSE](LICENSE) file for the full Apache-2.0 text.
 
-Source frames come from [shadow1229/tt07-vga-player](https://github.com/shadow1229/tt07-vga-player). The clip song, the hold-time sequencer, the EPX row pipeline and the `&deepsyn` ROM step come from [mongj/tiny-apple](https://github.com/mongj/tiny-apple), a 1x1 version of this idea. Prior art for video in gates: [spherule-dev/ttihp-bad-apple](https://github.com/spherule-dev/ttihp-bad-apple). *Bad Apple!!* shadow-art PV by Anira; song by Alstroemeria Records feat. nomico, from the original by ZUN / Team Shanghai Alice.
+Source frames come from [shadow1229/tt07-vga-player](https://github.com/shadow1229/tt07-vga-player). The clip song, the hold-time sequencer, the EPX row pipeline and the `&deepsyn` ROM step come from [mongj/tiny-apple](https://github.com/mongj/tiny-apple), a 1x1 version of this idea. Prior art for video in gates: [spherule-dev/ttihp-bad-apple](https://github.com/spherule-dev/ttihp-bad-apple). _Bad Apple!!_ shadow-art PV by Anira; song by Alstroemeria Records feat. nomico, from the original by ZUN / Team Shanghai Alice.
 
 Learn more about Tiny Tapeout at https://tinytapeout.com.
